@@ -1,0 +1,328 @@
+<?php
+
+namespace Database\Seeders;
+
+use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
+use Carbon\Carbon;
+
+class MenuSeeder extends Seeder
+{
+    public function run()
+    {
+        DB::table('mst_menu')->insert([
+            [
+                'menu_code' => 'M001',
+                'menu_name' => 'DASHBOARD',
+                'menu_component' => 'DashboardView',
+                'menu_status' => 1,
+                'menu_urutan' => 1,
+                'created_by' => 1,
+                'updated_by' => null,
+                'deleted_by' => null,
+                'created_at' => Carbon::now(),
+                'updated_at' => Carbon::now(),
+                'deleted_at' => null
+            ],
+            [
+                'menu_code' => 'M002',
+                'menu_name' => 'HR',
+                'menu_component' => null,
+                'menu_status' => 1,
+                'menu_urutan' => 2,
+                'created_by' => 1,
+                'updated_by' => null,
+                'deleted_by' => null,
+                'created_at' => Carbon::now(),
+                'updated_at' => Carbon::now(),
+                'deleted_at' => null
+            ],
+            [
+                'menu_code' => 'M003',
+                'menu_name' => 'PAYROLL',
+                'menu_component' => null,
+                'menu_status' => 1,
+                'menu_urutan' => 3,
+                'created_by' => 1,
+                'updated_by' => null,
+                'deleted_by' => null,
+                'created_at' => Carbon::now(),
+                'updated_at' => Carbon::now(),
+                'deleted_at' => null
+            ],
+            [
+                'menu_code' => 'M004',
+                'menu_name' => 'VISIT',
+                'menu_component' => null,
+                'menu_status' => 1,
+                'menu_urutan' => 4,
+                'created_by' => 1,
+                'updated_by' => null,
+                'deleted_by' => null,
+                'created_at' => Carbon::now(),
+                'updated_at' => Carbon::now(),
+                'deleted_at' => null
+            ],
+            // [
+            //     'menu_code' => 'M005',
+            //     'menu_name' => 'VISIT',
+            //     'menu_component' => null,
+            //     'menu_status' => 1,
+            //     'menu_urutan' => 5,
+            //     'created_by' => 1,
+            //     'updated_by' => null,
+            //     'deleted_by' => null,
+            //     'created_at' => Carbon::now(),
+            //     'updated_at' => Carbon::now(),
+            //     'deleted_at' => null
+            // ],
+            // [
+            //     'menu_code' => 'M006',
+            //     'menu_name' => 'FOTO VISIT',
+            //     'menu_component' => 'FotoVisitView',
+            //     'menu_status' => 1,
+            //     'menu_urutan' => 6,
+            //     'created_by' => 1,
+            //     'updated_by' => null,
+            //     'deleted_by' => null,
+            //     'created_at' => Carbon::now(),
+            //     'updated_at' => Carbon::now(),
+            //     'deleted_at' => null
+            // ],
+            // [
+            //     'menu_code' => 'M007',
+            //     'menu_name' => 'PRODUK',
+            //     'menu_component' => 'ProdukView',
+            //     'menu_status' => 1,
+            //     'menu_urutan' => 7,
+            //     'created_by' => 1,
+            //     'updated_by' => null,
+            //     'deleted_by' => null,
+            //     'created_at' => Carbon::now(),
+            //     'updated_at' => Carbon::now(),
+            //     'deleted_at' => null
+            // ],
+            // [
+            //     'menu_code' => 'M008',
+            //     'menu_name' => 'STOK',
+            //     'menu_component' => 'StokView',
+            //     'menu_status' => 1,
+            //     'menu_urutan' => 8,
+            //     'created_by' => 1,
+            //     'updated_by' => null,
+            //     'deleted_by' => null,
+            //     'created_at' => Carbon::now(),
+            //     'updated_at' => Carbon::now(),
+            //     'deleted_at' => null
+            // ],
+            // [
+            //     'menu_code' => 'M009',
+            //     'menu_name' => 'FOTO DISPLAY',
+            //     'menu_component' => 'FotoDisplayView',
+            //     'menu_status' => 1,
+            //     'menu_urutan' => 9,
+            //     'created_by' => 1,
+            //     'updated_by' => null,
+            //     'deleted_by' => null,
+            //     'created_at' => Carbon::now(),
+            //     'updated_at' => Carbon::now(),
+            //     'deleted_at' => null
+            // ],
+            // [
+            //     'menu_code' => 'M010',
+            //     'menu_name' => 'KOMPETITOR',
+            //     'menu_component' => 'KompetitorView',
+            //     'menu_status' => 1,
+            //     'menu_urutan' => 10,
+            //     'created_by' => 1,
+            //     'updated_by' => null,
+            //     'deleted_by' => null,
+            //     'created_at' => Carbon::now(),
+            //     'updated_at' => Carbon::now(),
+            //     'deleted_at' => null
+            // ],
+            // [
+            //     'menu_code' => 'M011',
+            //     'menu_name' => 'PROGRAM TOKO',
+            //     'menu_component' => 'ProgramTokoView',
+            //     'menu_status' => 1,
+            //     'menu_urutan' => 11,
+            //     'created_by' => 1,
+            //     'updated_by' => null,
+            //     'deleted_by' => null,
+            //     'created_at' => Carbon::now(),
+            //     'updated_at' => Carbon::now(),
+            //     'deleted_at' => null
+            // ],
+            // [
+            //     'menu_code' => 'M012',
+            //     'menu_name' => 'CHECKLIST TOKO',
+            //     'menu_component' => 'ChecklistTokoView',
+            //     'menu_status' => 1,
+            //     'menu_urutan' => 12,
+            //     'created_by' => 1,
+            //     'updated_by' => null,
+            //     'deleted_by' => null,
+            //     'created_at' => Carbon::now(),
+            //     'updated_at' => Carbon::now(),
+            //     'deleted_at' => null
+            // ],
+            // [
+            //     'menu_code' => 'M013',
+            //     'menu_name' => 'AKTIVITAS TOKO',
+            //     'menu_component' => 'AktivitasTokoView',
+            //     'menu_status' => 1,
+            //     'menu_urutan' => 13,
+            //     'created_by' => 1,
+            //     'updated_by' => null,
+            //     'deleted_by' => null,
+            //     'created_at' => Carbon::now(),
+            //     'updated_at' => Carbon::now(),
+            //     'deleted_at' => null
+            // ],
+            // [
+            //     'menu_code' => 'M014',
+            //     'menu_name' => 'RENCANA KUNJUNGAN',
+            //     'menu_component' => 'RencanaKunjunganView',
+            //     'menu_status' => 1,
+            //     'menu_urutan' => 14,
+            //     'created_by' => 1,
+            //     'updated_by' => null,
+            //     'deleted_by' => null,
+            //     'created_at' => Carbon::now(),
+            //     'updated_at' => Carbon::now(),
+            //     'deleted_at' => null
+            // ],
+            // [
+            //     'menu_code' => 'M015',
+            //     'menu_name' => 'RESUME VISIT',
+            //     'menu_component' => 'ResumeVisitView',
+            //     'menu_status' => 1,
+            //     'menu_urutan' => 15,
+            //     'created_by' => 1,
+            //     'updated_by' => null,
+            //     'deleted_by' => null,
+            //     'created_at' => Carbon::now(),
+            //     'updated_at' => Carbon::now(),
+            //     'deleted_at' => null
+            // ],
+            // [
+            //     'menu_code' => 'M016',
+            //     'menu_name' => 'APPROVAL OUTLET',
+            //     'menu_component' => 'ApprovalOutletView',
+            //     'menu_status' => 1,
+            //     'menu_urutan' => 16,
+            //     'created_by' => 1,
+            //     'updated_by' => null,
+            //     'deleted_by' => null,
+            //     'created_at' => Carbon::now(),
+            //     'updated_at' => Carbon::now(),
+            //     'deleted_at' => null
+            // ],
+            // [
+            //     'menu_code' => 'M017',
+            //     'menu_name' => 'LAPORAN KEHADIRAN',
+            //     'menu_component' => 'ReportKehadiranView',
+            //     'menu_status' => 1,
+            //     'menu_urutan' => 17,
+            //     'created_by' => 1,
+            //     'updated_by' => null,
+            //     'deleted_by' => null,
+            //     'created_at' => Carbon::now(),
+            //     'updated_at' => Carbon::now(),
+            //     'deleted_at' => null
+            // ],
+            // [
+            //     'menu_code' => 'M018',
+            //     'menu_name' => 'LAPORAN OUTLET',
+            //     'menu_component' => 'ReportOutletView',
+            //     'menu_status' => 1,
+            //     'menu_urutan' => 18,
+            //     'created_by' => 1,
+            //     'updated_by' => null,
+            //     'deleted_by' => null,
+            //     'created_at' => Carbon::now(),
+            //     'updated_at' => Carbon::now(),
+            //     'deleted_at' => null
+            // ],
+            // [
+            //     'menu_code' => 'M019',
+            //     'menu_name' => 'LAPORAN VISIT',
+            //     'menu_component' => 'ReportVisitView',
+            //     'menu_status' => 1,
+            //     'menu_urutan' => 19,
+            //     'created_by' => 1,
+            //     'updated_by' => null,
+            //     'deleted_by' => null,
+            //     'created_at' => Carbon::now(),
+            //     'updated_at' => Carbon::now(),
+            //     'deleted_at' => null
+            // ],
+            // [
+            //     'menu_code' => 'M020',
+            //     'menu_name' => 'SUMMARY VISIT',
+            //     'menu_component' => 'SummaryVisitView',
+            //     'menu_status' => 1,
+            //     'menu_urutan' => 20,
+            //     'created_by' => 1,
+            //     'updated_by' => null,
+            //     'deleted_by' => null,
+            //     'created_at' => Carbon::now(),
+            //     'updated_at' => Carbon::now(),
+            //     'deleted_at' => null
+            // ],
+            // [
+            //     'menu_code' => 'M021',
+            //     'menu_name' => 'SETTING',
+            //     'menu_component' => 'SettingView',
+            //     'menu_status' => 1,
+            //     'menu_urutan' => 21,
+            //     'created_by' => 1,
+            //     'updated_by' => null,
+            //     'deleted_by' => null,
+            //     'created_at' => Carbon::now(),
+            //     'updated_at' => Carbon::now(),
+            //     'deleted_at' => null
+            // ],
+            // [
+            //     'menu_code' => 'M022',
+            //     'menu_name' => 'ROLE',
+            //     'menu_component' => 'RoleView',
+            //     'menu_status' => 1,
+            //     'menu_urutan' => 22,
+            //     'created_by' => 1,
+            //     'updated_by' => null,
+            //     'deleted_by' => null,
+            //     'created_at' => Carbon::now(),
+            //     'updated_at' => Carbon::now(),
+            //     'deleted_at' => null
+            // ],
+            // [
+            //     'menu_code' => 'M023',
+            //     'menu_name' => 'HAK AKSES',
+            //     'menu_component' => 'PermissionView',
+            //     'menu_status' => 1,
+            //     'menu_urutan' => 23,
+            //     'created_by' => 1,
+            //     'updated_by' => null,
+            //     'deleted_by' => null,
+            //     'created_at' => Carbon::now(),
+            //     'updated_at' => Carbon::now(),
+            //     'deleted_at' => null
+            // ],
+            // [
+            //     'menu_code' => 'M024',
+            //     'menu_name' => 'MENU',
+            //     'menu_component' => 'MenuView',
+            //     'menu_status' => 1,
+            //     'menu_urutan' => 24,
+            //     'created_by' => 1,
+            //     'updated_by' => null,
+            //     'deleted_by' => null,
+            //     'created_at' => Carbon::now(),
+            //     'updated_at' => Carbon::now(),
+            //     'deleted_at' => null
+            // ],
+        ]);
+    }
+}

@@ -1,0 +1,298 @@
+<?php
+
+namespace Database\Seeds;
+
+use Illuminate\Database\Console\Seeds\WithoutModelEvents;
+use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use App\Models\Settings\Menu;
+use Carbon\Carbon;
+
+class MenuSeeder extends Seeder
+{
+    /**
+     * Run the database seeds.
+     */
+    public function run(): void
+    {
+        $tableName = (new Menu)->getTable();
+        if (Schema::hasTable($tableName)) {
+            $rowCount = Menu::count();
+            if ($rowCount > 0) {
+                Menu::truncate();
+            }
+            $sequence = $tableName . "_id_seq";
+            DB::statement("ALTER SEQUENCE $sequence RESTART WITH 1");
+        }
+
+        $arrayVar = [
+            [
+                "menu_code" => "M001",
+                "menu_name" => "DASHBOARD",
+                "menu_component" => "DashboardView",
+                "menu_status" => 1,
+                "menu_urutan" => 1,
+                'created_by' => 1,
+                "created_at" => Carbon::now(),
+                "updated_at" => Carbon::now(),
+                'updated_by' => null,
+                'deleted_by' => null,
+                'deleted_at' => null,
+            ],
+            [
+                "menu_code" => "M002",
+                "menu_name" => "HRIS",
+                "menu_component" => null,
+                "menu_status" => 1,
+                "menu_urutan" => 2,
+                'created_by' => 1,
+                "created_at" => Carbon::now(),
+                "updated_at" => Carbon::now(),
+                'updated_by' => null,
+                'deleted_by' => null,
+                'deleted_at' => null,
+            ],
+            [
+                "menu_code" => "M003",
+                "menu_name" => "PAYROLl",
+                "menu_component" => null,
+                "menu_status" => 1,
+                "menu_urutan" => 2,
+                'created_by' => 1,
+                "created_at" => Carbon::now(),
+                "updated_at" => Carbon::now(),
+                'updated_by' => null,
+                'deleted_by' => null,
+                'deleted_at' => null,
+            ],
+            [
+                "menu_code" => "M004",
+                "menu_name" => "CAMPAIGN",
+                "menu_component" => null,
+                "menu_status" => 1,
+                "menu_urutan" => 11,
+                'created_by' => 1,
+                "created_at" => Carbon::now(),
+                "updated_at" => Carbon::now(),
+                'updated_by' => null,
+                'deleted_by' => null,
+                'deleted_at' => null,
+            ],
+          
+            [
+                "menu_code" => "M005",
+                "menu_name" => "RAB",
+                "menu_component" => "Approval",
+                "menu_status" => 1,
+                "menu_urutan" => 11,
+                'created_by' => 1,
+                "created_at" => Carbon::now(),
+                "updated_at" => Carbon::now(),
+                'updated_by' => null,
+                'deleted_by' => null,
+                'deleted_at' => null,
+            ],
+            [
+                "menu_code" => "M006",
+                "menu_name" => "MASTER PAYROLL",
+                "menu_component" => null,
+                "menu_status" => 1,
+                "menu_urutan" => 20,
+                'created_by' => 1,
+                "created_at" => Carbon::now(),
+                "updated_at" => Carbon::now(),
+                'updated_by' => null,
+                'deleted_by' => null,
+                'deleted_at' => null,
+            ],
+            [
+                "menu_code" => "M007",
+                "menu_name" => "MASTER CAMPAIGN",
+                "menu_component" => null,
+                "menu_status" => 1,
+                "menu_urutan" => 20,
+                'created_by' => 1,
+                "created_at" => Carbon::now(),
+                "updated_at" => Carbon::now(),
+                'updated_by' => null,
+                'deleted_by' => null,
+                'deleted_at' => null,
+            ],
+            [
+                "menu_code" => "M008",
+                "menu_name" => "MASTER RAB",
+                "menu_component" => null,
+                "menu_status" => 1,
+                "menu_urutan" => 20,
+                'created_by' => 1,
+                "created_at" => Carbon::now(),
+                "updated_at" => Carbon::now(),
+                'updated_by' => null,
+                'deleted_by' => null,
+                'deleted_at' => null,
+            ],
+            // [
+            //     "menu_code" => "M002",
+            //     "menu_name" => "KARYAWAN",
+            //     "menu_component" => "UsersView",
+            //     "menu_status" => 1,
+            //     "menu_urutan" => 2,
+            //     'created_by' => 1,
+            //     "created_at" => Carbon::now(),
+            //     "updated_at" => Carbon::now(),
+            //     'updated_by' => null,
+            //     'deleted_by' => null,
+            //     'deleted_at' => null,
+            // ],
+            // [
+            //     "menu_code" => "M011",
+            //     "menu_name" => "KONTRAK KERJA",
+            //     "menu_component" => "ContractView",
+            //     "menu_status" => 1,
+            //     "menu_urutan" => 3,
+            //     'created_by' => 1,
+            //     "created_at" => Carbon::now(),
+            //     "updated_at" => Carbon::now(),
+            //     'updated_by' => null,
+            //     'deleted_by' => null,
+            //     'deleted_at' => null,
+            // ],
+            // [
+            //     "menu_code" => "M003",
+            //     "menu_name" => "KEHADIRAN",
+            //     "menu_component" => "AttendeeView",
+            //     "menu_status" => 1,
+            //     "menu_urutan" => 4,
+            //     'created_by' => 1,
+            //     "created_at" => Carbon::now(),
+            //     "updated_at" => Carbon::now(),
+            //     'updated_by' => null,
+            //     'deleted_by' => null,
+            //     'deleted_at' => null,
+            // ],
+            // [
+            //     "menu_code" => "M004",
+            //     "menu_name" => "RANGKUMAN",
+            //     "menu_component" => "SummaryView",
+            //     "menu_status" => 1,
+            //     "menu_urutan" => 5,
+            //     'created_by' => 1,
+            //     "created_at" => Carbon::now(),
+            //     "updated_at" => Carbon::now(),
+            //     'updated_by' => null,
+            //     'deleted_by' => null,
+            //     'deleted_at' => null,
+            // ],
+            // [
+            //     "menu_code" => "M005",
+            //     "menu_name" => "LIBUR NASIONAL",
+            //     "menu_component" => "HolidayView",
+            //     "menu_status" => 1,
+            //     "menu_urutan" => 6,
+            //     'created_by' => 1,
+            //     "created_at" => Carbon::now(),
+            //     "updated_at" => Carbon::now(),
+            //     'updated_by' => null,
+            //     'deleted_by' => null,
+            //     'deleted_at' => null,
+            // ],
+            // [
+            //     "menu_code" => "M006",
+            //     "menu_name" => "JADWAL PERUSAHAAN",
+            //     "menu_component" => "SiteScheduleView",
+            //     "menu_status" => 1,
+            //     "menu_urutan" => 7,
+            //     'created_by' => 1,
+            //     "created_at" => Carbon::now(),
+            //     "updated_at" => Carbon::now(),
+            //     'updated_by' => null,
+            //     'deleted_by' => null,
+            //     'deleted_at' => null,
+            // ],
+            // [
+            //     "menu_code" => "M007",
+            //     "menu_name" => "JADWAL KARYAWAN",
+            //     "menu_component" => "ScheduleView",
+            //     "menu_status" => 1,
+            //     "menu_urutan" => 8,
+            //     'created_by' => 1,
+            //     "created_at" => Carbon::now(),
+            //     "updated_at" => Carbon::now(),
+            //     'updated_by' => null,
+            //     'deleted_by' => null,
+            //     'deleted_at' => null,
+            // ],
+            // [
+            //     "menu_code" => "M007",
+            //     "menu_name" => "PIC",
+            //     "menu_component" => "PicView",
+            //     "menu_status" => 1,
+            //     "menu_urutan" => 9,
+            //     'created_by' => 1,
+            //     "created_at" => Carbon::now(),
+            //     "updated_at" => Carbon::now(),
+            //     'updated_by' => null,
+            //     'deleted_by' => null,
+            //     'deleted_at' => null,
+            // ],
+            // [
+            //     "menu_code" => "M009",
+            //     "menu_name" => "PENGGAJIAN",
+            //     "menu_component" => "PayrollView",
+            //     "menu_status" => 1,
+            //     "menu_urutan" => 5,
+            //     'created_by' => 1,
+            //     "created_at" => Carbon::now(),
+            //     "updated_at" => Carbon::now(),
+            //     'updated_by' => null,
+            //     'deleted_by' => null,
+            //     'deleted_at' => null,
+            // ],
+            // [
+            //     "menu_code" => "M010",
+            //     "menu_name" => "UMP",
+            //     "menu_component" => "SiteUmpView",
+            //     "menu_status" => 1,
+            //     "menu_urutan" => 10,
+            //     'created_by' => 1,
+            //     "created_at" => Carbon::now(),
+            //     "updated_at" => Carbon::now(),
+            //     'updated_by' => null,
+            //     'deleted_by' => null,
+            //     'deleted_at' => null,
+            // ],
+            // [
+            //     "menu_code" => "M011",
+            //     "menu_name" => "KELOLA UPAH",
+            //     "menu_component" => "PayrollAdjustmentView",
+            //     "menu_status" => 1,
+            //     "menu_urutan" => 6,
+            //     'created_by' => 1,
+            //     "created_at" => Carbon::now(),
+            //     "updated_at" => Carbon::now(),
+            //     'updated_by' => null,
+            //     'deleted_by' => null,
+            //     'deleted_at' => null,
+            // ],
+          
+            // [
+            //     "menu_code" => "M013",
+            //     "menu_name" => "MASTER SALES MARKETING",
+            //     "menu_component" => null,
+            //     "menu_status" => 1,
+            //     "menu_urutan" => 12,
+            //     'created_by' => 1,
+            //     "created_at" => Carbon::now(),
+            //     "updated_at" => Carbon::now(),
+            //     'updated_by' => null,
+            //     'deleted_by' => null,
+            //     'deleted_at' => null,
+            // ],
+
+
+        ];
+
+        Menu::insert($arrayVar);
+    }
+}

@@ -1,0 +1,902 @@
+<?php
+
+namespace App\Http\Controllers\Transactions;
+
+// get master of controller
+use App\Http\Controllers\Controller;
+
+// get models
+use App\Models\Master\{MasterTarget, MasterVisitPlan, MasterCustomer, MasterOutlet};
+use App\Models\Transaction\{Visit};
+use App\Models\User\{User};
+
+// get library of process
+use Illuminate\Http\Request;
+use Exception;
+use Carbon\Carbon;
+use Illuminate\Support\Facades\{DB, Validator};
+
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xls;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
+
+class VisitController extends Controller
+{
+    /**
+     * Create a new controller instance.
+     *
+     * @return void
+     */
+    public function __construct()
+    {
+        parent::__construct();
+    }
+
+    public function show()
+    {
+        try {
+            // get data visit join users
+            $data = (new Visit)->getShowAll();
+
+            // get images in
+            foreach ($data as $key => $value) {
+                $value->img_in = url('visit/' . $value->img_in);
+            }
+
+            // // get images out
+            // foreach ($data as $key => $value) {
+            //     $value->img_out = url('visit/' . $value->img_out);
+            // }
+
+            // reverse date format to dmy
+            foreach ($data as $key => $value) {
+                $value->visit_date = date('d-m-Y', strtotime($value->visit_date));
+            }
+
+            foreach ($data as $key => $value) {
+                $value->images = url('visit/' . $value->images);
+            }
+
+            if (count($data) > 0) {
+                $this->return = array_merge((array)$this->return, [
+                    'data' => $data
+                ]);
+            } else {
+                throw new Exception("Data Kosong");
+            }
+        } catch (\Throwable $err) {
+            $this->return = array_merge((array)$this->return, [
+                'status'    => true,
+                'message'   => $err->getMessage(),
+                'code'      => 200
+            ]);
+        }
+        return response()->json($this->return, $this->return['code']);
+    }
+
+    public function add(Request $request)
+    {
+        // Validasi Data
+        $validator = Validator::make($request->all(), [
+            'users_id'         => 'required|integer',
+            'outlet_code'      => 'required|string|max:255',
+            'visit_date'       => 'nullable|date',
+            'visit_time_in'    => 'nullable|date_format:H:i:s',
+            'keterangan'       => 'required|string|max:255',
+            'activity'         => 'required|string|max:255',
+            'pic_outlet'       => 'required|string|max:255',
+            'status_kehadiran' => 'nullable|string|max:255',
+            'created_by'       => 'nullable|integer',
+            'images_visit_in'  => 'required|string|max:512',
+        ]);
+
+        // Jika validasi gagal, kembalikan error
+        if ($validator->fails()) {
+            return response()->json([
+                'status'  => false,
+                'message' => 'Validasi gagal',
+                'errors'  => $validator->errors(),
+                'code'    => 400
+            ], 400);
+        }
+
+        try {
+            // Ambil data input dari request
+            $users_id       = $request->input('users_id');
+            $outlet_code    = $request->input('outlet_code');
+            $visit_date     = Carbon::now()->toDateString(); // Kunjungan hari ini
+            $visit_time_in  = $request->input('visit_time_in', Carbon::now()->toTimeString());
+            $keterangan     = $request->input('keterangan');
+            $activity       = $request->input('activity');
+            $pic_outlet     = $request->input('pic_outlet');
+            $status_kehadiran = $request->input('status_kehadiran', null);
+            $images_visit_in = $request->input('images_visit_in');
+
+            $tahun = Carbon::now()->year;
+
+            $target = DB::table('mst_target')
+                ->where('tahun', $tahun)
+                ->first();
+
+            if (!$target) {
+                return response()->json([
+                    'status'  => false,
+                    'message' => 'Target tidak ditemukan untuk tahun ini',
+                    'code'    => 404
+                ], 404);
+            }
+
+            $target_code   = $target->target_code;
+
+
+            // **Ambil morning meeting dari visit pertama hari ini**
+            $firstVisit = Visit::where('users_id', $users_id)
+                ->whereDate('visit_date', $visit_date)
+                ->orderBy('visit_time_in', 'asc')
+                ->first();
+
+            if ($firstVisit) {
+                // Jika sudah ada visit sebelumnya, gunakan status_kehadiran dari visit pertama
+                $status_kehadiran = $firstVisit->status_kehadiran;
+            }
+
+            // Simpan visit baru ke database
+            Visit::insert([
+                'users_id'          => $users_id,
+                'outlet_code'       => $outlet_code,
+                'target_code'       => $target_code,
+                'visit_date'        => $visit_date,
+                'visit_time_in'     => $visit_time_in,
+                'images_visit_in'   => $images_visit_in,
+                'keterangan'        => $keterangan,
+                'activity'          => $activity,
+                'pic_outlet'        => $pic_outlet,
+                'status_kehadiran'  => $status_kehadiran, // Diambil dari visit pertama jika ada
+                'created_by'        => $request->input('created_by'),
+                'created_at'        => Carbon::now(),
+                'updated_at'        => Carbon::now(),
+            ]);
+
+            // **Hitung total visit hari ini untuk users_id yang sama**
+            $total_visit = Visit::where('users_id', $users_id)
+                ->whereDate('visit_date', $visit_date)
+                ->count();
+
+            // **Ambil target harian dari mst_target**
+            $target_harian = DB::table('mst_target')
+                ->where('target_code', $target_code)
+                ->value('target_harian');
+
+            $persentase = $target_harian > 0 ? ($total_visit / $target_harian) * 100 : 0;
+
+            // **Update total_visit dan persentase pada semua record hari ini**
+            Visit::where('users_id', $users_id)
+                ->whereDate('visit_date', $visit_date)
+                ->update([
+                    'total_visit' => $total_visit,
+                    'persentase'  => round($persentase, 2),
+                    'updated_at'  => Carbon::now(),
+                ]);
+
+            return response()->json([
+                'status'  => true,
+                'message' => 'Check-in berhasil',
+                'total_visit' => $total_visit,
+                'persentase'  => round($persentase, 2),
+                'code'    => 201
+            ], 201);
+        } catch (Exception $e) {
+            return response()->json([
+                'status'  => false,
+                'message' => 'Gagal menyimpan data',
+                'error'   => $e->getMessage(),
+                'code'    => 500
+            ], 500);
+        }
+    }
+
+
+
+    public function checkVisit(Request $request)
+    {
+        $users_id = $request->query('users_id');
+        $visit_date = $request->query('visit_date');
+
+        $totalVisit = Visit::where('users_id', $users_id)
+            ->whereDate('visit_date', $visit_date)
+            ->count();
+
+        return response()->json([
+            'status' => true,
+            'total_visit' => $totalVisit
+        ])->header('Access-Control-Allow-Origin', '*'); // Tambahkan header ini jika perlu
+    }
+
+    public function getById($id)
+    {
+        try {
+            // get data Visit by id
+            $data = Visit::find($id);
+            $data['images'] = url('Visit/' . $data['images']);
+
+            if (count($data) > 0) {
+                $this->return = array_merge((array)$this->return, [
+                    'data' => $data
+                ]);
+            } else {
+                throw new Exception("Data Kosong");
+            }
+        } catch (\Throwable $err) {
+            $this->return = array_merge((array)$this->return, [
+                'status'    => true,
+                'message'   => $err->getMessage(),
+                'code'      => 200
+            ]);
+        }
+        return response()->json($this->return, $this->return['code']);
+    }
+
+    // public function getByUsersId($users_id)
+    // {
+    //     try {
+    //         $yesterday = date('Y-m-d', strtotime('-1 Day'));
+    //         $date = date('Y-m-d');
+
+    //         // get placement
+    //         $placement = Placement::where('users_id', $users_id)->first();
+
+    //         /** case untuk shift 3 atau shift melewati jam 12 malam */
+    //         // check schedule
+    //         $schedule = (new SiteSchedule)->getYesterdaySchedule($yesterday, $placement, $users_id);
+    //         // jika jam kerja melewati satu hari
+    //         // $data = (new Visit)->getYesterdayAttendance($yesterday, $users_id);
+
+    //         // jika user baru dan baru di setting jadwal hari ini
+    //         if (empty($schedule)) {
+    //             $data = (new Visit)->getTodayAttendance($date, $users_id);
+    //         }
+
+    //         /** case untuk jadwal normal */
+    //         if (!empty($schedule)) {
+    //             if ($schedule->schedule_in <= $schedule->schedule_out) {
+    //                 // if the yesterday schedule is normal then get today schedule
+    //                 $data = (new Visit)->getTodayAttendance($date, $users_id);
+    //                 // if schedule shift 3 and start from 00:00
+    //                 if ($schedule->schedule_in == '00:00:00' && $schedule->schedule_out != '00:00:00' && $schedule->schedule_code != 'off') {
+    //                     $data = (new Visit)->getYesterdayAttendance($yesterday, $users_id);
+    //                 }
+    //                 // if schedule off tetapi masuk shift 2 atau 3 yang absennya melewati satu hari
+    //                 if ($schedule->schedule_in == '00:00:00' && $schedule->schedule_out == '00:00:00' && $schedule->schedule_name == 'off') {
+    //                     $data = (new Visit)->getYesterdayAttendance($yesterday, $users_id);
+    //                 }
+    //             }
+
+    //             if ($schedule->schedule_in > $schedule->schedule_out) {
+    //                 // check data absen hari ini
+    //                 $data = (new Visit)->getTodayAttendance($date, $users_id);
+    //                 // jika tidak ada absen hari ini maka cek absen kemarin
+    //                 if (count($data) == 0) {
+    //                     $data = (new Visit)->getYesterdayAttendance($yesterday, $users_id);
+    //                 }
+    //             }
+
+
+    //             // script baru cek absensi dengan perubahan jadwal mandiri
+    //             if (count($data) == 0) {
+    //                 $schedule = Visit::selectRaw('site_schedule.schedule_name, site_schedule.schedule_code, site_schedule.schedule_in, site_schedule.schedule_out, site_schedule.day')
+    //                     ->from('site_schedule')
+    //                     ->leftJoin('attendance as atd', 'atd.workhour_code', '=', 'site_schedule.schedule_code')
+    //                     ->where('atd.users_id', $users_id)
+    //                     ->where('atd.Visit_date', $yesterday)
+    //                     ->where('site_schedule.customer_code', $placement->customer_code)
+    //                     ->where('site_schedule.day', date('l', strtotime($yesterday)))
+    //                     ->get();
+
+    //                 if (count($schedule) > 0) {
+    //                     // check data absen hari ini
+    //                     $data = (new Visit)->getTodayAttendance($date, $users_id);
+    //                     if ($schedule[0]->schedule_in > $schedule[0]->schedule_out) {
+    //                         // check data absen hari ini
+    //                         // $data = (new Visit)->getTodayAttendance($date, $users_id);
+    //                         // jika tidak ada absen hari ini maka cek absen kemarin
+    //                         if (count($data) == 0) {
+    //                             $data = (new Visit)->getYesterdayAttendance($yesterday, $users_id);
+    //                         }
+    //                     }
+    //                 }
+    //             }
+    //             // end of script
+    //         }
+
+    //         if (count($data) == 0) {
+    //             // jika tidak ada data attendance cek data absen cuti, ijin dan sakit
+    //             $data = (new Absence)->getAbsenceToday($date, $users_id);
+    //         }
+
+    //         // foreach ($data as $key => $value) {
+    //         //     $value['images'] = url('Visit/' . $value['images']);
+    //         // }
+
+    //         if (count($data) > 0) {
+    //             $this->return = array_merge((array)$this->return, [
+    //                 'data' => $data
+    //             ]);
+    //         } else {
+    //             throw new Exception("Data Kosong");
+    //         }
+    //     } catch (\Throwable $err) {
+    //         $this->return = array_merge((array)$this->return, [
+    //             'status'    => true,
+    //             'message'   => $err->getMessage(),
+    //             'code'      => 200
+    //         ]);
+    //     }
+    //     return response()->json($this->return, $this->return['code']);
+    // }
+
+    // get by tanggal
+    //DATA VISIT
+    public function getRekapVisitByDate(Request $request)
+    {
+        try {
+            $from = $request->input('from');
+            $to = $request->input('to');
+            $usersId = $request->input('users_id');
+
+            // Parsing tanggal menggunakan Carbon
+            try {
+                $fromParsed = Carbon::parse($from)->format('Y-m-d');
+                $toParsed = Carbon::parse($to)->format('Y-m-d');
+            } catch (\Exception $e) {
+                return response()->json([
+                    'status' => false,
+                    'message' => 'Format tanggal tidak valid. Gunakan format: YYYY-MM-DD.',
+                    'code' => 400
+                ], 400);
+            }
+
+            // Query untuk mengambil data visit termasuk ID outlet
+            $query = "
+        SELECT
+            visit.id,
+            profiles.nik,
+            profiles.profile_name, 
+            visit.visit_date, 
+            visit.users_id, 
+            visit.visit_time_in, 
+            visit.images_visit_in,  
+            visit.keterangan,
+            visit.activity,
+            visit.pic_outlet,
+            visit.status_kehadiran,
+            visit.total_visit,
+            mst_outlet.id AS outlet_id,  -- Tambahkan ID outlet
+            mst_outlet.outlet_name,
+            mst_customer.customer_code,
+            mst_customer_placement.customer_placement
+        FROM visit
+        LEFT JOIN profiles ON profiles.users_id = visit.users_id
+        LEFT JOIN mst_outlet ON mst_outlet.outlet_code = visit.outlet_code  -- Join berdasarkan outlet_code
+        LEFT JOIN placement ON placement.users_id = visit.users_id
+        LEFT JOIN mst_customer ON mst_customer.customer_code = placement.customer_code
+        LEFT JOIN user_customer_placement ON user_customer_placement.users_id = visit.users_id
+        LEFT JOIN mst_customer_placement ON mst_customer_placement.placement_code = user_customer_placement.placement_code
+        WHERE visit.visit_date BETWEEN ? AND ?
+        AND visit.deleted_at IS NULL
+    ";
+
+            // Jika users_id diberikan, tambahkan ke query
+            $bindings = [$fromParsed, $toParsed];
+            if ($usersId) {
+                $query .= " AND visit.users_id = ?";
+                $bindings[] = $usersId;
+            }
+
+            $query .= " ORDER BY visit.visit_date DESC";
+
+            $data = DB::select($query, $bindings);
+
+            // Mapping data agar images_visit_in menjadi URL lengkap
+            $data = array_map(function ($item) {
+                $item->img_in = !empty($item->images_visit_in) ? url('Visit/' . ltrim($item->images_visit_in, '/')) : null;
+                return $item;
+            }, $data);
+
+            return response()->json([
+                'status' => true,
+                'data' => $data,
+                'message' => count($data) ? 'Data ditemukan' : 'Data tidak ditemukan',
+            ], 200);
+        } catch (\Throwable $err) {
+            Log::error('Error getRekapVisitByDate: ' . $err->getMessage());
+            return response()->json([
+                'status' => false,
+                'message' => 'Terjadi kesalahan pada server',
+                'code' => 500
+            ], 500);
+        }
+        return response()->json($this->return, $this->return['code']);
+    }
+
+
+    public function getVisitByPeriode(Request $r)
+    {
+        try {
+            // Validasi input
+            $validator = Validator::make($r->all(), [
+                'users_id' => 'required|integer',
+                'start'    => 'required|date',
+                'end'      => 'required|date',
+            ]);
+
+            if ($validator->fails()) {
+                return response()->json([
+                    'status' => false,
+                    'message' => $validator->errors()->first(),
+                    'code' => 200
+                ], 200);
+            }
+
+            // Ambil data visit dengan join ke tabel outlets
+            $visits = Visit::select(
+                'visit.id',
+                'visit.users_id',
+                'visit.outlet_code',
+                'mst_outlet.outlet_name', // Ambil nama outlet dari tabel mst_outlet
+                'visit.target_code',
+                'visit.visit_date',
+                'visit.visit_time_in',
+                'visit.images_visit_in',
+                'visit.keterangan',
+                'visit.activity',
+                'visit.pic_outlet',
+                'visit.total_visit',
+                'visit.status_kehadiran',
+                'visit.persentase'
+            )
+                ->leftJoin('mst_outlet', 'mst_outlet.outlet_code', '=', 'visit.outlet_code') // Join dengan tabel outlets
+                ->where('visit.users_id', $r->users_id)
+                ->whereBetween('visit.visit_date', [$r->start, $r->end])
+                ->orderBy('visit.visit_date', 'asc')
+                ->get()
+                ->map(function ($item) {
+                    // Pastikan gambar memiliki URL lengkap
+                    if (!empty($item->images_visit_in)) {
+                        $item->images_visit_in = url('Visit/' . $item->images_visit_in);
+                    }
+                    return $item;
+                });
+
+            if ($visits->isEmpty()) {
+                throw new Exception("Data Kosong");
+            }
+
+            return response()->json([
+                'status' => true,
+                'message' => 'Data ditemukan',
+                'data' => $visits,
+                'code' => 200
+            ], 200);
+        } catch (\Throwable $err) {
+            return response()->json([
+                'status' => false,
+                'message' => $err->getMessage(),
+                'code' => 200
+            ], 200);
+        }
+    }
+
+    public function upload(Request $r)
+    {
+        try {
+            if (!File::isDirectory(base_path('public/Visit'))) {
+                //MAKA FOLDER TERSEBUT AKAN DIBUAT
+                File::makeDirectory(base_path('public/Visit'));
+            }
+
+            // convert base64 to image
+            if (!file_put_contents(base_path('public/Visit/' . $r->name), base64_decode($r->img))) {
+                throw new Exception("Gagal Menyimpan Data");
+            } else {
+                $this->return = array_merge((array)$this->return, [
+                    'data' => ''
+                ]);
+            }
+        } catch (\Throwable $err) {
+            $this->return = array_merge((array)$this->return, [
+                'status'    => false,
+                'message'   => $err->getMessage(),
+                'code'      => 401
+            ]);
+        }
+        return response()->json($this->return, $this->return['code']);
+    }
+
+    public function ExportExcel()
+    {
+        ini_set('max_execution_time', 0);
+        ini_set('memory_limit', '4000M');
+        try {
+            // worksheet 1
+            $spreadSheet = new Spreadsheet();
+            $spreadSheet->getActiveSheet()->getDefaultColumnDimension()->setWidth(20);
+            $spreadSheet->getActiveSheet()->setCellValue('A1', 'profile_name');
+            $spreadSheet->getActiveSheet()->setCellValue('B1', 'nik');
+            $spreadSheet->getActiveSheet()->setCellValue('C1', 'visit_date');
+            $spreadSheet->getActiveSheet()->setCellValue('D1', 'visit_time_in');
+            $spreadSheet->getActiveSheet()->setCellValue('E1', 'img_in');
+            $spreadSheet->getActiveSheet()->setCellValue('F1', 'keterangan');
+            $spreadSheet->getActiveSheet()->setCellValue('G1', 'activity');
+            $spreadSheet->getActiveSheet()->setCellValue('H1', 'pic_outlet');
+            $spreadSheet->getActiveSheet()->setCellValue('I1', 'outlet_name');
+            $spreadSheet->getActiveSheet()->setCellValue('J1', 'status_kehadiran');
+            $spreadSheet->getActiveSheet()->setCellValue('K1', 'total_visit');
+            $spreadSheet->getActiveSheet()->setCellValue('L1', 'area_coverage');
+
+            // // worksheet 2
+            // $sheet_2 = $spreadSheet->createSheet();
+            // $sheet_2->setTitle("Master Customer");
+
+            // // master jadwal pada customer tersebut
+            // $sheet_2->setCellValue('A1', 'LIST PERUSAHAAN');
+            // $sheet_2->setCellValue('A2', 'Nama Perusahaan');
+            // $sheet_2->setCellValue('B2', 'Prefix');
+            // $sheet_2->setCellValue('D2', 'Kode Departemen');
+            // $sheet_2->setCellValue('E2', 'Nama Departemen');
+            // $sheet_2->setCellValue('G2', 'Role Akses');
+
+
+
+            // check folder is exists
+            if (!File::isDirectory(base_path('public/excel'))) {
+                // if not exists then create folder
+                File::makeDirectory(base_path('public/excel'));
+            }
+
+            if (!File::isDirectory(base_path('public/excel/visit'))) {
+                File::makeDirectory(base_path('public/excel/visit'));
+            }
+
+            $Excel_writer = new Xls($spreadSheet);
+            $path = base_path('public/excel/visit/') . 'template_visit.xls';
+            $Excel_writer->save($path);
+            // exit();
+        } catch (Exception $e) {
+            return;
+        }
+    }
+
+    public function exportData(Request $r)
+    {
+        // $getDataVisit = Visit::selectRaw('')
+
+        // export excel
+        $this->ExportExcel();
+        // setup filename
+        $this->return = array_merge((array)$this->return, [
+            'data' => url('excel/visit/template_visit.xls')
+        ]);
+
+        return response()->json($this->return, $this->return['code']);
+    }
+
+
+
+    // summary report
+    //VISIT SUMMARY
+    public function getReportVisit(Request $request)
+    {
+        try {
+            $customer = $request->input('customer_code'); // Ambil kode perusahaan
+            $dateFrom = $request->input('dateFrom');
+            $dateTo = $request->input('dateTo');
+
+            $query = Visit::leftJoin('profiles', 'profiles.users_id', '=', 'visit.users_id')
+                ->leftJoin('mst_target', 'mst_target.target_code', '=', 'visit.target_code')
+                ->leftJoin('placement', 'placement.users_id', '=', 'visit.users_id')
+                ->leftJoin('mst_customer', 'mst_customer.customer_code', '=', 'placement.customer_code')
+                ->leftJoin('user_customer_placement', 'user_customer_placement.users_id', '=', 'visit.users_id')
+                ->leftJoin('mst_customer_placement', 'mst_customer_placement.placement_code', '=', 'user_customer_placement.placement_code')
+                ->select(
+                    'visit.id',
+                    'visit.users_id',
+                    'profiles.nik',
+                    'profiles.profile_name',
+                    'visit.visit_date',
+                    'visit.visit_time_in',
+                    'visit.status_kehadiran',
+                    'visit.total_visit',
+                    'mst_target.target_harian',
+                    'visit.persentase',
+                    'mst_customer.customer_code',
+                    'mst_customer.customer_name', // Tambahkan nama perusahaan
+                    'mst_customer_placement.customer_placement'
+                )
+                ->whereNull('visit.deleted_at');
+
+            // Tambahkan filter berdasarkan perusahaan (customer_code)
+            if ($customer) {
+                $query->where('mst_customer.customer_code', $customer);
+            } else {
+                return response()->json([
+                    'status' => false,
+                    'message' => 'Perusahaan harus dipilih',
+                    'code' => 400
+                ], 400);
+            }
+
+            // Tambahkan filter tanggal jika diisi
+            if ($dateFrom && $dateTo) {
+                $query->whereBetween('visit.visit_date', [$dateFrom, $dateTo]);
+            }
+
+            $data = $query->orderBy('visit.visit_date', 'asc')
+                ->orderBy('visit.visit_time_in', 'asc')
+                ->get();
+
+            // Kelompokkan data berdasarkan customer_code dan visit_date
+            $totalVisitsByUser = $data->map(function ($visit) {
+                return [
+                    'id'               => $visit->id,
+                    'users_id'         => $visit->users_id,
+                    'nama'             => $visit->profile_name,
+                    'nik'              => $visit->nik,
+                    'visit_date'       => date('d-m-Y', strtotime($visit->visit_date)),
+                    'visit_time_in'    => $visit->visit_time_in ? date('H:i:s', strtotime($visit->visit_time_in)) : '-',
+                    'status_kehadiran' => $visit->status_kehadiran,
+                    'total_visit'      => $visit->total_visit,
+                    'target_harian'    => $visit->target_harian,
+                    'persentase'       => round($visit->persentase, 2),
+                    'customer_code'    => $visit->customer_code,
+                    'customer_name'    => $visit->customer_name,
+                    'customer_placement' => $visit->customer_placement
+                ];
+            });
+
+
+            if ($data->isNotEmpty()) {
+                return response()->json([
+                    'status' => true,
+                    'message' => 'Data ditemukan',
+                    'data' => $totalVisitsByUser,
+                    'code' => 200
+                ], 200);
+            } else {
+                return response()->json([
+                    'status' => false,
+                    'message' => 'Data kosong',
+                    'code' => 404
+                ], 404);
+            }
+        } catch (\Throwable $err) {
+            Log::error('Error getReportVisit: ' . $err->getMessage());
+            return response()->json([
+                'status' => false,
+                'message' => 'Terjadi kesalahan pada server: ' . $err->getMessage(),
+                'code' => 500
+            ], 500);
+        }
+    }
+
+
+
+
+    public function exportExcelSummary($customer, $customer_data, $r)
+    {
+        ini_set('max_execution_time', 0);
+        ini_set('memory_limit', '4000M');
+        try {
+            $spreadSheet = new Spreadsheet();
+            $spreadSheet->getActiveSheet()->getDefaultColumnDimension()->setWidth(20);
+            $spreadSheet->getActiveSheet()->setCellValue('A3', 'NIP');
+            $spreadSheet->getActiveSheet()->setCellValue('B3', 'Nama');
+            $spreadSheet->getActiveSheet()->setCellValue('C3', 'Area Coverage');
+            $spreadSheet->getActiveSheet()->setCellValue('C3', 'Tanggal Visit');
+            $spreadSheet->getActiveSheet()->setCellValue('C3', 'Jam Masuk');
+            $spreadSheet->getActiveSheet()->setCellValue('C3', 'Total Visit');
+            $spreadSheet->getActiveSheet()->setCellValue('D3', 'Target Visit');
+            $spreadSheet->getActiveSheet()->setCellValue('C3', 'Persentase');
+            $spreadSheet->getActiveSheet()->setCellValue('C3', 'Morning Meeting');
+
+            $count = 9;
+            foreach ($customer_data as $data) {
+                $spreadSheet->getActiveSheet()->setCellValue('A' . $count, $data->nik);
+                $spreadSheet->getActiveSheet()->setCellValue('B' . $count, $data->profile_name);
+                $spreadSheet->getActiveSheet()->setCellValue('C' . $count, $data->area_coverage);
+                $spreadSheet->getActiveSheet()->setCellValue('D' . $count, $data->visit_date);
+                $spreadSheet->getActiveSheet()->setCellValue('D' . $count, $data->visit_time_in);
+                $spreadSheet->getActiveSheet()->setCellValue('D' . $count, $data->total_visit);
+                $spreadSheet->getActiveSheet()->setCellValue('D' . $count, $data->target_harian);
+                $spreadSheet->getActiveSheet()->setCellValue('D' . $count, $data->persentase);
+                $spreadSheet->getActiveSheet()->setCellValue('D' . $count, $data->status_kehadiran);
+
+                $count = $count + 1;
+            }
+
+
+            // check folder is exists
+            if (!File::isDirectory(base_path('public/excel'))) {
+                // if not exists then create folder
+                File::makeDirectory(base_path('public/excel'));
+            }
+            if (!File::isDirectory(base_path('public/excel/visit_summary'))) {
+                File::makeDirectory(base_path('public/excel/visit_summary'));
+            }
+
+            $Excel_writer = new Xls($spreadSheet);
+            $path = base_path('public/excel/visit_summary/rp_visit_summary_') . str_replace(' ', '_', $customer->customer_name) . '_tgl_' . $r->dateFrom . '_sd_' . $r->dateTo . '.xls';
+            $Excel_writer->save($path);
+            // exit();
+        } catch (Exception $e) {
+            return;
+        }
+    }
+
+    public function exportDataSummary(Request $r)
+    {
+        // get data for export summary
+        $data = (new Visit)->getExportDataSummary($r);
+
+        $customer = MasterCustomer::select('customer_name')
+            ->where('customer_code', $r->customer_code)
+            ->first();
+
+        // export excel
+        $this->exportExcelSummary($customer, $data, $r);
+        // setup filename
+        $this->return = array_merge((array)$this->return, [
+            'data' => url('excel/visit_summary/rp_visit_summary_' . str_replace(' ', '_', $customer->customer_name) . '_tgl_' . $r->dateFrom . '_sd_' . $r->dateTo . '.xls')
+        ]);
+
+        return response()->json($this->return, $this->return['code']);
+    }
+
+    // download format excel for upload schedule via file excel
+    // public function generateTemplate($users)
+    // {
+    //     ini_set('max_execution_time', 0);
+    //     ini_set('memory_limit', '4000M');
+    //     try {
+    //         $spreadSheet = new Spreadsheet();
+    //         // workhsheet 1
+    //         $spreadSheet->getActiveSheet()->setTitle("upload_kehadiran");
+    //         $spreadSheet->getActiveSheet()->getDefaultColumnDimension()->setWidth(14);
+    //         $spreadSheet->getActiveSheet()->setCellValue('A1', 'users_id');
+    //         $spreadSheet->getActiveSheet()->setCellValue('B1', 'nama');
+    //         $spreadSheet->getActiveSheet()->setCellValue('C1', 'nik');
+    //         $spreadSheet->getActiveSheet()->setCellValue('D1', 'tanggal');
+    //         $spreadSheet->getActiveSheet()->setCellValue('E1', 'jam_masuk');
+    //         $spreadSheet->getActiveSheet()->setCellValue('F1', 'jam_pulang');
+    //         $spreadSheet->getActiveSheet()->setCellValue('G1', 'target_harian');
+    //         $spreadSheet->getActiveSheet()->setCellValue('H1', 'persentase');
+
+
+    //         // worksheet 2
+    //         $sheet_2 = $spreadSheet->createSheet();
+    //         $sheet_2->setTitle("List Karyawan");
+
+    //         // list user
+    //         $sheet_2->setCellValue('A1', 'users_id');
+    //         $sheet_2->setCellValue('B1', 'nama_user');
+    //         $count = 2;
+    //         foreach ($users as $d) {
+    //             $sheet_2->setCellValue('A' . $count, $d->username);
+    //             $sheet_2->setCellValue('B' . $count, $d->profile_name);
+
+    //             $count = $count + 1;
+    //         }
+
+    //         // check folder is exists
+    //         if (!File::isDirectory(base_path('public/excel'))) {
+    //             // if not exists then create folder
+    //             File::makeDirectory(base_path('public/excel'));
+    //         }
+
+    //         if (!File::isDirectory(base_path('public/excel/format'))) {
+    //             File::makeDirectory(base_path('public/excel/format'));
+    //         }
+
+    //         $Excel_writer = new Xls($spreadSheet);
+    //         $path = base_path('public/excel/format/format_kehadiran.xls');
+    //         $Excel_writer->save($path);
+    //         $this->return = array_merge((array)$this->return, [
+    //             'data' => url('excel/format/format_kehadiran.xls')
+    //         ]);
+    //         // exit();
+    //     } catch (Exception $e) {
+    //         return;
+    //     }
+    // }
+
+    // public function exportTemplate(Request $r)
+    // {
+    //     $users = (new User)->getBy(1, $r->customer);
+
+    //     $this->generateTemplate($users);
+
+    //     // setup filename
+    //     $this->return = array_merge((array)$this->return, [
+    //         'data' => url('excel/format/format_kehadiran.xls')
+    //     ]);
+
+    //     return response()->json($this->return, $this->return['code']);
+    // }
+
+    // update visit via web
+    public function updateViaWeb(Request $r)
+    {
+        // Validasi input
+        $this->validate($r, [
+            'id' => 'required|exists:visit,id',
+            'keterangan' => 'nullable|string',
+            'activity' => 'nullable|string',
+            'pic_outlet' => 'nullable|string',
+        ]);
+
+        try {
+            // Lakukan update data
+            $affectedRows = DB::table('visit')->where('id', $r->id)->update([
+                'keterangan' => $r->keterangan,
+                'activity' => $r->activity,
+                'pic_outlet' => $r->pic_outlet,
+                'updated_at' => Carbon::now() // pastikan ada updated_at jika pakai timestamps
+            ]);
+
+            // Cek apakah data benar-benar diupdate
+            if ($affectedRows == 0) {
+                return response()->json([
+                    'status' => false,
+                    'message' => 'Data tidak berubah atau tidak ditemukan',
+                    'code' => 400
+                ], 400);
+            }
+
+            // Ambil kembali data yang sudah diupdate
+            $updatedData = DB::table('visit')->where('id', $r->id)->first();
+
+            return response()->json([
+                'status' => true,
+                'message' => 'Data berhasil diperbarui',
+                'data' => $updatedData,
+                'code' => 200
+            ], 200);
+        } catch (\Exception $e) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Terjadi kesalahan: ' . $e->getMessage(),
+                'code' => 500
+            ], 500);
+        }
+    }
+
+
+    public function delete(Request $r)
+    {
+        if ($r->id == null) {
+            $this->return = array_merge((array)$this->return, [
+                'status' => false,
+                'message' => 'Data tidak ditemukan',
+                'code' => 400
+            ]);
+        }
+        // proses soft delete
+        if (!($sql = (new Visit)->del($r->id))) {
+            // if failed
+            $this->return = array_merge((array)$this->return, [
+                'status' => false,
+                'message' => 'Gagal menghapus data',
+                'code' => 401
+            ]);
+        } else {
+            // if success
+            return response()->json([
+                'status' => true,
+                'message' => 'Berhasil!',
+                'data'  => [],
+                'code'  => 200
+            ], 200);
+        }
+    }
+}
